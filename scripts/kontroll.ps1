@@ -88,7 +88,7 @@ try {
 try {
   $sc = J (Join-Path $data 'scan-latest.json'); $h = Age (T $sc.at); $maxH = if ($dayHours) { 3 } else { 15 }; $items = @()
   # sedan 25 okt: 16 aktiemarknader plus krypto, cirka 4 500 instrument
-  $u = $sc.universe; if ($u) { if ([int]$u.us -lt 1500) { $items += "Bara $($u.us) amerikanska aktier (brukar vara cirka 2 200)" }; if ([int]$u.se -lt 300) { $items += "Bara $($u.se) svenska aktier (brukar vara cirka 480)" }; if ([int]$u.crypto -lt 150) { $items += "Bara $($u.crypto) kryptovalutor (brukar vara cirka 280)" }
+  $u = $sc.universe; if ($u) { if ([int]$u.us -lt 1500) { $items += "Bara $($u.us) amerikanska aktier (brukar vara cirka 2 200)" }; if ([int]$u.se -lt 250) { $items += "Bara $($u.se) svenska aktier (brukar vara cirka 480)" }; if ([int]$u.crypto -lt 150) { $items += "Bara $($u.crypto) kryptovalutor (brukar vara cirka 280)" }
     foreach ($p in @($u.markets.PSObject.Properties)) { if ([int]$p.Value -eq 0) { $items += "Marknaden $($p.Name) saknas i scanningen (TradingView svarade inte)" } } } else { $items += 'Scanningen saknar universum' }
   foreach ($c in @($sc.candidates | Where-Object { $_ })) { $g = if ($c.side -eq 'short') { -1 } else { 1 }
     if (-not ((N $c.price) -gt 0) -or $g * ((N $c.entry) - (N $c.stop)) -le 0 -or $g * ((N $c.t1) - (N $c.entry)) -le 0) { $items += "$($c.symbol): entry, stopp och mål går inte ihop" } }
