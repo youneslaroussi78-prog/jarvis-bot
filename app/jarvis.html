@@ -439,6 +439,18 @@ button.chip:hover{border-color:var(--stroke-2)}
 .trd i{width:7px;height:7px;border-radius:50%;background:var(--down)} .trd i.on{background:var(--up)}
 .cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
 .cand{padding:18px;display:grid;gap:12px;align-content:start}
+.tema{padding:18px;display:grid;gap:12px;align-content:start}
+.tema.closed{opacity:.6}
+.tema .sub{font-size:12px;color:var(--ink-3)}
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.chain span{background:var(--faint);border-radius:8px;padding:3px 9px;color:var(--ink-2)}
+.chain i{font-style:normal;color:var(--ink-3)}
+.idea{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:10px 0 0;border-top:1px solid var(--stroke);font-size:13px}
+.idea .why{color:var(--ink-2)} .idea .st{grid-column:2;font-size:12px;color:var(--ink-3)}
+.idea .st.ok{color:var(--up);font-weight:700}
+.tstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:8px;font-size:13px}
+.tstats div{background:var(--faint);border-radius:12px;padding:10px 12px}
+.tema .src{display:flex;flex-wrap:wrap;gap:10px;font-size:12px}
 .cd-top{display:flex;align-items:center;gap:12px}
 .cd-top .nm{min-width:0;flex:1;display:grid;gap:3px}
 .cd-top .nm b{font-size:17px;font-weight:800;letter-spacing:-.01em;display:flex;gap:7px;align-items:center}
@@ -941,6 +953,10 @@ button.sys-row:hover{background:var(--glass-2)}
         <div class="filters"><div class="scroller"><div style="display:flex;gap:8px;width:max-content"><div class="seg" id="mktSeg"></div><div class="seg" id="sideSeg"></div></div></div><select class="selpill" id="stratSel" aria-label="Strategi"></select><span class="aside" id="scanAside"></span></div>
         <div class="cands" id="cands"></div>
       </div>
+      <div class="pane" data-pane="teman" hidden>
+        <div class="glass card rise"><div class="hd"><div><h2>Teman och följdkedjor</h2><p class="desc">Vad som händer i världen och vilka bolag det slår mot i första, andra och tredje ordningen. Grafen avgör när en idé blir en testtrade.</p></div><span class="aside" id="temaAside"></span></div><div id="temaStats"></div></div>
+        <div class="g sec" id="temaList"></div>
+      </div>
       <div class="pane" data-pane="day" hidden>
         <div class="glass card rise" id="dayCard"><div class="hd"><div><h2>Daytrade i dag</h2><p class="desc">Lägen för affärer som köps och säljs samma dag.</p></div><span class="aside" id="dayAside"></span></div><p class="note-box" style="margin:0 0 10px"><b>Igång i testportföljen sedan 27 okt.</b> Backtestet visade ingen fördel efter avgifter för mönstren i sig, så Jarvis tar bara lägen där en nyhet eller facit talar för. Facit testas om varje fredag.</p><p class="lead" style="margin:0 0 6px">Varje timme söker Jarvis igenom aktierna på de börser som är öppna och tar de som rör sig mest i dag, plus olja, index, metaller och krypto. Lägena kommer från 15-minutersdata: utbrott ur öppningsrangen, sweep av gårdagens high/low och VWAP-trend med rekyl.</p><div class="list" id="dayList"></div><div class="day-facit" id="dayFacit"></div></div>
       </div>
@@ -1083,7 +1099,7 @@ const VIEW_DESC={oversikt:"Det viktigaste just nu: Jarvis besked, testportfölje
   jarvis:"Fråga Jarvis om datan i sidan, be Claude ändra något och se att allt fungerar."};
 // flikar inne i vyerna, så att det är mindre på skärmen på en gång
 const SUBS={test:[["nu","Nu"],["historik","Historik"],["statistik","Statistik"],["hur","Så funkar det"]],
-  scanner:[["swing","Swing"],["day","Daytrade"],["marknad","Marknaden"],["facit","Facit"]],
+  scanner:[["swing","Swing"],["teman","Teman"],["day","Daytrade"],["marknad","Marknaden"],["facit","Facit"]],
   trading:[["kalk","Kalkylator"],["journal","Journal"],["pos","Positioner"],["regler","Regler"]],
   jarvis:[["chat","Fråga Jarvis"],["claude","Skriv till Claude"],["halsa","Systemhälsa"]]};
 const STATUS={bevaka:{t:"Bevaka först",c:"s-bevaka"},vanta:{t:"Vänta",c:"s-vanta"},kopinte:{t:"Köp inte",c:"s-nej"},kop:{t:"Köpläge",c:"s-kop"},delvis:{t:"Delvis",c:"s-kop"}};
@@ -1201,7 +1217,7 @@ function setView(v,scrollId,sub){
 // data-go="vy" eller "vy:flik"
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{const[v,sub]=b.dataset.go.split(":");setView(v,null,sub)}));
 
-function renderAll(){renderInbox();renderHealth();renderHeader();renderOverview();renderLevels();renderScanner();renderPaper();renderTradingStatic();renderCalc();renderRisk();renderPositions();renderJournal();renderJarvisMeta();if(S.assets.length)S.firstNums=false}
+function renderAll(){try{renderTeman()}catch(e){logErr("teman",e?.message)}renderInbox();renderHealth();renderHeader();renderOverview();renderLevels();renderScanner();renderPaper();renderTradingStatic();renderCalc();renderRisk();renderPositions();renderJournal();renderJarvisMeta();if(S.assets.length)S.firstNums=false}
 
 function renderHeader(){
   const d=new Date(),hr=d.getHours();
@@ -1602,6 +1618,31 @@ function renderDayFacit(){
       h("p",{text:t5.costs||""}))}
   const lv=F.live;box.append(h("p",{text:lv?.signals?`Live sedan 26 okt: ${lv.signals} lägen har fått utfall${lv.summary?.ready?.triggered?`, redo-lägen ${R(lv.summary.ready.avgRNet)} netto (${lv.summary.ready.triggered} utlösta)`:""}.`:"Live: varje läge sparas från och med 26 okt och får sitt utfall när dagen är slut (kvällsscannen)."}));
 }
+// Teman och följdkedjor (YL 25 dec): meta/teman från teman.ps1
+const ORD_T={1:"1:a ordningen",2:"2:a ordningen",3:"3:e ordningen"};
+function pctTxt(v){return fin(v)?(v>0?"+":"")+fmt(v,1)+" %":"–"}
+function renderTeman(){
+  const T=S.meta.teman,box=$("temaList");if(!box)return;
+  $("temaAside").textContent=T?.at?`${T.active||0} aktiva · ${T.ready||0} redo · ${timeStr(T.at)}`:"";
+  const st=T?.stats?.order||{},cells=[1,2,3].map(o=>{const r=st[o];if(!r)return null;const a=r.d7,b=r.d30;
+    return h("div",null,h("b",{text:ORD_T[o]}),h("br"),`${r.n} idéer · 7 d: ${a?a.hit+" % rätt, snitt "+pctTxt(a.avg):"inget facit än"} · 30 d: ${b?b.hit+" % rätt, snitt "+pctTxt(b.avg):"inget facit än"}`)}).filter(Boolean);
+  $("temaStats").replaceChildren(cells.length?h("div",{class:"tstats"},...cells):h("p",{class:"lead",text:"Facit visas när idéerna har följts i 7 och 30 dagar."}));
+  const L=(T?.themes||[]).slice().sort((a,b)=>(a.status==="stängd")-(b.status==="stängd")||String(b.created).localeCompare(String(a.created))).filter((t,i,arr)=>t.status!=="stängd"||arr.filter(x=>x.status==="stängd").indexOf(t)<6);
+  if(!L.length){box.replaceChildren(h("div",{class:"glass card s12 rise"},h("div",{class:"empty"},h("b",{text:S.got.meta?"Inga teman än":"Hämtar teman…"}),S.got.meta?"Morgonscannen skriver de första nästa vardag.":"")));return}
+  box.replaceChildren(...L.map(t=>{const closed=t.status==="stängd";
+    return h("div",{class:"glass card s6 rise tema"+(closed?" closed":"")},
+      h("div",null,h("h3",{text:t.title}),h("div",{class:"sub",text:`${t.created||""}${t.scenario?" · scenario "+t.scenario:""}${closed?" · stängt":""}${t.old?" · gammalt, ska stängas eller förnyas":""}`})),
+      t.event?h("p",{class:"lead",text:t.event}):"",
+      h("div",{class:"chain"},...(t.chain||[]).flatMap((c,i)=>i?[h("i",{text:"→"}),h("span",{text:c})]:[h("span",{text:c})])),
+      ...(t.ideas||[]).map(x=>{const te=x.tech,f=x.facit,sh=x.side==="short";
+        const stT=te?.ready?`Redo: ${sh?"blanka under":"köp över"} ${fmt(te.entry,te.dec)} · stopp ${fmt(te.stop,te.dec)} · betyg ${te.grade}`:(te?.note||"");
+        const fT=f?` · sedan ${f.since||"?"}: ${pctTxt(f.retNow)}${fin(f.d7)?" · 7 d "+pctTxt(f.d7):""}${fin(f.d30)?" · 30 d "+pctTxt(f.d30):""}`:"";
+        return h("div",{class:"idea"},h("span",{class:"tag",text:ORD_T[x.order]||"?"}),
+          h("div",null,h("b",{text:`${sh?"Blanka":"Köp"} ${x.symbol||x.ysym}`}),x.name?" · "+x.name:"",x.confidence?` · säkerhet ${x.confidence}`:"",h("div",{class:"why",text:x.why+(x.exposure?" Exponering: "+x.exposure:"")})),
+          h("div",{class:"st"+(te?.ready?" ok":""),text:stT+fT}))}),
+      t.review?h("p",{class:"note-box",text:"Facit: "+t.review}):"",
+      (t.sources||[]).length?h("div",{class:"src"},...(t.sources||[]).filter(u=>/^https:\/\//.test(u)).slice(0,4).map((u,i)=>h("a",{href:u,target:"_blank",rel:"noopener noreferrer",class:"linkbtn",text:"Källa "+(i+1)+" ↗"}))):"")}));
+}
 function renderScanner(){
   const sc=S.scan,rg=$("regime");
   renderSectors();renderEarnings();try{renderDay()}catch(e){logErr("daytrade",e?.message)}
@@ -1913,6 +1954,7 @@ function context(){
   const ps=S.paper?.state;if(ps){const x=ps.stats||{};L.push(`\nTESTPORTFÖLJ (virtuell, start ${kr(num(ps.start))}): värde ${kr(num(x.equity))} (${pct(num(x.returnPct),2)}), ${x.closed||0} avslutade, träff ${fin(num(x.winRate))?x.winRate+" %":"–"}${x.winRateCI?` (troligen ${x.winRateCI[0]}–${x.winRateCI[1]} %)`:""}, snitt ${fin(num(x.avgR))?x.avgR+" R":"–"}, totalt ${(S.paper.trades||[]).filter(t=>t.status==="stängd").reduce((a,t)=>a+(num(t.r)||0),0).toFixed(2)} R, ${x.open||0} öppna, ${x.pending||0} väntar. Aktiva: ${(S.paper.trades||[]).filter(t=>t.status==="väntar"||t.status==="öppen").map(t=>`${t.symbol} ${t.status} (BOS ${t.plan.entry}, stopp ${t.stopNow}, mål ${t.plan.t1}/${t.plan.t2})`).join("; ")||"inga"}. Lärdomar: ${(ps.lessons||[]).slice(-5).map(l=>l.symbol+": "+l.text).join(" | ")||"inga än"}. Senaste händelser: ${ptEvents().slice(0,6).map(e=>ptWhen(e.t)+" "+e.text).join(" | ")||"inga"}.`)}
   const sec=S.mkt.sectors;if(sec?.rows)L.push(`\nSEKTORROTATION USA (median 1 mån / 3 mån, andel över 200d): ${sec.rows.map(r=>`${r.sectorSv||r.sector} ${pct(num(r.perf1m),1)} / ${pct(num(r.perf3m),0)}, ${fmt(num(r.above200))} %`).join("; ")}. Bredd: USA ${sec.breadth?.us200} % över 200d, Sverige ${sec.breadth?.se200} %.`);
   const er=S.mkt.earnings;if(er?.rows?.length)L.push(`\nRAPPORTER 14 DAGAR: ${er.rows.slice(0,40).map(r=>`${r.date} ${r.symbol}`).join(", ")}.`);
+  const tm=S.meta.teman;if(tm?.themes?.length)L.push("\nTEMAN (följdkedjor från nyheterna): "+tm.themes.filter(t=>t.status!=="stängd").map(t=>`${t.title}: ${(t.chain||[]).join(" → ")}. Idéer: ${(t.ideas||[]).map(x=>`${x.side==="short"?"blanka":"köp"} ${x.symbol} (ordning ${x.order}${x.tech?.ready?", redo":""})`).join(", ")}`).join(" | "));
   const m=S.meta.macro;if(m)L.push("\nMAKRO: "+(m.items||[]).map(x=>`${x.label} ${x.value}${x.note?" ("+x.note+")":""}`).join("; ")+". "+(m.text||""));
   const ev=(S.meta.calendar?.events||[]).filter(e=>dayDiff(e.end||e.date)>=0);if(ev.length)L.push("\nKOMMANDE: "+ev.map(e=>`${e.date} ${e.label}${e.note?" ("+e.note+")":""}`).join("; "));
   if(S.positions.length){L.push("\nPOSITIONER (senast kända):");for(const p of S.positions)L.push(p.kind==="fond"?`- Fond ${p.name}: ca ${kr(num(p.value))}. ${p.note||""}`:`- ${p.name}: ${p.qty} st à ${p.avg} kr (insats ${kr(num(p.qty)*num(p.avg))}), underliggande ${assetById(p.underlying)?.name||p.underlying}, hävstång ${p.lev||"?"}, stopp ${rng(p.stop,0)}. ${p.warn||""} ${p.note||""}`);if(S.meta.positionsInfo?.note)L.push("Obs: "+S.meta.positionsInfo.note)}
