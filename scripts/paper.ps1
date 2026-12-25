@@ -25,7 +25,7 @@ $RULES = [ordered]@{
   # daytrades räknas för sig från swing och har inget tak för antalet (Devin 26 okt: "du får göra hur många du vill ... men om det inte är bra setup
   # behöver du inte göra några alls, men jag vill ändå att du ska ta lite risk"); 0 = ingen gräns. Full risk även i försiktig marknad, eftersom de stängs samma dag.
   maxNewDayPerDay = 0; maxActiveDay = 0; riskPctDay = 1.0
-  costStock = 0.001; costCrypto = 0.0015; prodSpread = 0.004; finRate = 0.07; pendingDays = 7; timeStopDays = 21; partialAtT1 = 0.3333
+  costStock = 0.001; costCrypto = 0.0015; prodSpread = 0.004; finRate = 0.07; pendingDays = 7; timeStopDays = 21; partialAtT1 = 0.3333; partialAt1R = 0.5; trailR = 1.0
   swingMaxStopPct = 8; dayMaxStopPct = 4; maxLevSwing = 5; maxLevDay = 10; eventNearH = 24
   borrowStock = 0.02; borrowCrypto = 0.10; maxShorts = 3
   # lärfas (Devin 27 okt: "fram tills du har gjort ett bra antal trades så tycker jag att du kan köra hur många du vill så länge de är bra och godkända"):
@@ -41,7 +41,7 @@ $RULES = [ordered]@{
     'Swing: bara A-betyg, minst 1:2, ingen rapport inom 14 dagar, stopp högst 8 % bort. Köp vid BOS; ordern förfaller efter 7 dagar eller om kursen går under stoppet först.',
     'Daytrade: läge från daytrade-scannern (ORB, sweep av gårdagens high/low, VWAP-trend på 15 minuter) eller egen setup, minst 1:2 och stopp högst 4 % bort. Ordern gäller samma dag och allt säljs vid börsens stängning (till exempel USA 22.00, Stockholm 17.30, London 17.30, krypto 23.00 svensk tid). Följs upp på 15-minutersdata.',
     'Kapitalet (YL 29 okt): Jarvis fördelar hela portföljvärdet efter dagens lägen, med andelen per trade i planen (allocPct, upp till 100 %, en trade med allt eller flera mindre), alla aktiva trades tillsammans högst hela värdet. Risken per trade blir insatsen × stoppavståndet × hävstången, och total risk högst 10 % under lärfasen. Utan allocPct: risk 1 % per trade (0,5 % i försiktig marknad, inga nya i risk-off), högst 5 % total risk. Swing: högst 5 aktiva, 2 per sektor och 3 nya per dag. Daytrade, utöver swing: inget tak för antalet, bara bra lägen, högst 2 samtidigt per sektor och 1 % risk även i försiktig marknad.',
-    'Vid mål 1 säljs en tredjedel och stoppet flyttas till break-even. Resten vid mål 2, på stoppet, efter 21 dagar (swing) eller vid dagens slut (daytrade).',
+    'Avslut (YL 25 dec): vid +1R säljs halva och stoppet flyttas till break-even; sedan följer stoppet kursen 1R bakom den bästa kursen. Resten vid mål 2, på stoppet, efter 21 dagar (swing) eller vid dagens slut (daytrade). Risk-off (YL 25 dec): inga nya köp och inga nya blankningar.',
     'Lärfas: tills 30 trades är avslutade finns ingen paus efter förluster och inget tak för antalet trades, så länge varje trade är bra och klarar planen, grindarna och risken (1 % per trade, högst 2 per sektor). Total risk högst 10 % under lärfasen i stället för 5 %. Sedan gäller pausreglerna, taken och 5 % igen.',
     'Ingen paus före Feds räntebesked eller amerikansk KPI (fortsätt handla och lär dig). Trades som läggs inom 24 timmar före ett besked märks och räknas för sig i statistiken. Efter en förlust inga nya trades samma dag, paus ett dygn efter två förluster i rad och stopp vid −6R på en vecka.',
     'Turbo och mini simuleras med knockout: under stoppet med marginal och under S2, högst 5 gångers hävstång för swing och 10 för daytrade. Gap förbi knockout ger förlust över 1R.',
@@ -161,17 +161,27 @@ function Step($t) {
     $be = [double]$t.fill.price - $g * (CostPx $t ([double]$t.fill.price))
     if ($g * ($worst - [double]$t.stopNow) -le 0) {
       $px = if ($sh) { [math]::Max([double]$t.stopNow, $o) } else { [math]::Min([double]$t.stopNow, $o) }
-      $why = if ($g * ([double]$t.stopNow - $be * (1 - $g * 0.001)) -ge 0) { 'break-even' } else { 'stopp' }
+      $why = if ($t.mgmt -eq 'r1trail' -and $t.t1done -and $risk1 -gt 0 -and $g * ([double]$t.stopNow - $be) -gt 0.05 * $risk1) { 'följande stopp' } elseif ($g * ([double]$t.stopNow - $be * (1 - $g * 0.001)) -ge 0) { 'break-even' } else { 'stopp' }
       AddExit $t $bt $px $rem $why; Close $t $bt $why; return
     }
-    if (-not $t.t1done -and $g * ($best - [double]$t.plan.t1) -ge 0) {
-      $part = [double]$t.qty * $RULES.partialAtT1; if ($t.market -ne 'Krypto') { $part = [math]::Floor($part) }; if ($part -le 0) { $part = $rem }
-      $px = if ($sh) { [math]::Min([double]$t.plan.t1, $o) } else { [math]::Max([double]$t.plan.t1, $o) }
-      AddExit $t $bt $px $part 'mål 1 (1/3)'; $t.t1done = $true; $t.stopNow = $be
-      Ev $t 'mål 1' $bt "$(if ($sh) { 'Köpte tillbaka' } else { 'Sålde' }) en tredjedel av $($t.symbol) vid mål 1 ($(F $t.plan.t1 $t.dec)). Stoppet flyttat till break-even."
+    # r1trail (YL 25 dec, trades lagda från dess): halva vid +1R, stoppet till break-even och sedan 1R bakom bästa kursen.
+    # Okt–dec nådde bara 5 % av tradesen målet på 2R, så vinnarna stängdes nära noll medan förlorarna tog hela stoppet.
+    $newM = $t.mgmt -eq 'r1trail' -and $risk1 -gt 0
+    $lvl1 = if ($newM) { [double]$t.fill.price + $g * $risk1 } else { [double]$t.plan.t1 }
+    if (-not $t.t1done -and $g * ($best - $lvl1) -ge 0) {
+      $part = [double]$t.qty * $(if ($newM) { $RULES.partialAt1R } else { $RULES.partialAtT1 }); if ($t.market -ne 'Krypto') { $part = [math]::Floor($part) }; if ($part -le 0) { $part = $rem }
+      $px = if ($sh) { [math]::Min($lvl1, $o) } else { [math]::Max($lvl1, $o) }
+      if ($newM) {
+        AddExit $t $bt $px $part 'delvinst +1R (1/2)'; $t.t1done = $true; $t.stopNow = $be
+        Ev $t 'mål 1' $bt "$(if ($sh) { 'Köpte tillbaka' } else { 'Sålde' }) halva $($t.symbol) vid +1R ($(F $lvl1 $t.dec)). Stoppet flyttat till break-even och följer sedan kursen 1R bakom."
+      } else {
+        AddExit $t $bt $px $part 'mål 1 (1/3)'; $t.t1done = $true; $t.stopNow = $be
+        Ev $t 'mål 1' $bt "$(if ($sh) { 'Köpte tillbaka' } else { 'Sålde' }) en tredjedel av $($t.symbol) vid mål 1 ($(F $t.plan.t1 $t.dec)). Stoppet flyttat till break-even."
+      }
       $rem = Remaining $t; if ($rem -le 0) { Close $t $bt 'mål 1'; return }
     }
     if ($t.t1done -and $g * ($best - [double]$t.plan.t2) -ge 0) { $px = if ($sh) { [math]::Min([double]$t.plan.t2, $o) } else { [math]::Max([double]$t.plan.t2, $o) }; AddExit $t $bt $px $rem 'mål 2'; Close $t $bt 'mål 2'; return }
+    if ($newM -and $t.t1done) { $tr = $best - $g * $RULES.trailR * $risk1; if ($g * ($tr - [double]$t.stopNow) -gt 0) { $t.stopNow = R6 $tr } }
     if ($day -and $bt + $dur -ge [int64]$t.dayEnd -and $nowT -ge [int64]$t.dayEnd) { AddExit $t $bt $c $rem 'dagsslut'; Close $t $bt 'dagsslut'; return }
     if (-not $day -and $bt -gt [double]$t.fill.t + $RULES.timeStopDays * 86400) { AddExit $t $bt $c $rem 'tidsstopp'; Close $t $bt 'tidsstopp'; return }
   }
@@ -232,7 +242,7 @@ if ($Open) {
   $plans = @{}
   if ($Plan) { foreach ($p in (ConvertFrom-Json -InputObject (Get-Content $Plan -Raw -Encoding UTF8))) { $plans[[string]$p.id] = $p } }
   $regime = $scan.regime
-  # risk-off stoppar nya köp men inte blankningar; risken sätts per trade längre ner
+  # risk-off stoppar nya köp och (YL 25 dec) nya blankningar; risken sätts per trade längre ner
   # Ingen hämndtrading: förlust i dag, två förluster i rad senaste dygnet eller −6R på veckan stoppar nya trades
   $closedTr = @($L.trades | Where-Object { $_.status -eq 'stängd' } | Sort-Object { [double]$_.closed })
   $today0 = [DateTimeOffset]::new($now.Date).ToUnixTimeSeconds()
@@ -286,6 +296,8 @@ if ($Open) {
     $rr1 = $g * ($t1 - $entry) / [math]::Abs($entry - $stop); $rr2 = $g * ($t2 - $entry) / [math]::Abs($entry - $stop); $stopPct = [math]::Abs($entry - $stop) / $entry * 100
     # marknadsläget: inga nya köp i risk-off; halv risk i försiktig marknad (swing) och för blankningar i risk-on
     if ($side -eq 'long' -and $regime -eq 'Risk-off') { $why += 'risk-off: inga nya köp' }
+    # YL 25 dec: blankning i risk-off gav −7 941 kr på 20 trades okt–dec (blankat efter fallen, sedan studs), så inga nya blankningar där
+    if ($side -eq 'short' -and $regime -eq 'Risk-off') { $why += 'risk-off: inga nya blankningar (efter stora fall kommer ofta en studs)' }
     $riskPct = if ($side -eq 'short' -and $regime -eq 'Risk-on') { $RULES.riskPctCautious } elseif ($hz -eq 'day') { $RULES.riskPctDay } elseif ($regime -eq 'Försiktig') { $RULES.riskPctCautious } else { $RULES.riskPct }
     if ($side -eq 'short' -and (N $c.rsi) -lt 30) { $why += "RSI $(F $c.rsi 0): blanka inte in i översålt" }
     if (-not $learning -and $side -eq 'short' -and @($L.trades | Where-Object { $_.status -in 'väntar', 'öppen' -and $_.side -eq 'short' }).Count -ge $RULES.maxShorts) { $why += "redan $($RULES.maxShorts) blankningar" }
@@ -357,7 +369,7 @@ if ($Open) {
       horizon = $hz; productType = $ptype; product = [pscustomobject]$prod; dayEnd = $(if ($hz -eq 'day') { DayEnd $c.market $nowT } else { $null }); tplan = [pscustomobject]$tplan; nearEvent = $nearEv
       plan = [pscustomobject]@{ entry = $entry; stop = $stop; t1 = $t1; t2 = $t2; rr1 = [math]::Round($rr1, 2); rr2 = [math]::Round($rr2, 2); t1Kind = $c.t1Kind }
       currency = $ccy; fx = [math]::Round($fx, 4); qty = $qty; allocPct = $(if (Ok $alloc) { $alloc } else { $null }); riskPct = $riskPct; riskKr = [math]::Round($qty * $perUnit, 0); dec = $c.dec
-      status = 'väntar'; fill = $null; exits = @(); stopNow = $stop; t1done = $false; lastPrice = [double]$c.price; lastT = $nowT; mfeR = $null; maeR = $null; resultKr = $null; r = $null; closed = $null; reasonClosed = $null; daysHeld = $null; lesson = $null; scanT = $null
+      mgmt = 'r1trail'; status = 'väntar'; fill = $null; exits = @(); stopNow = $stop; t1done = $false; lastPrice = [double]$c.price; lastT = $nowT; mfeR = $null; maeR = $null; resultKr = $null; r = $null; closed = $null; reasonClosed = $null; daysHeld = $null; lesson = $null; scanT = $null
     }
     $L.trades = @($L.trades) + @($t)
     $kind = if ($hz -eq 'day') { 'daytrade' } else { 'swing' }; if ($side -eq 'short') { $kind = "blankning, $kind" }; if ($ptype -ne 'underliggande') { $kind += ", $(if ($side -eq 'short') { $ptype + ' S' } else { $ptype }) $(F $prod.lev 1)x" }

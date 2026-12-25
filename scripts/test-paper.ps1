@@ -62,6 +62,12 @@ Run 'daytrade-dagsslut' (Trade @{ horizon = 'day'; dayEnd = $T0 + 4 * 3600 }) @(
 # 10. Mini: knockoutnivån ger restvärdet, inte noll
 Run 'mini-stoploss' (Trade @{ productType = 'mini'; product = @{ type = 'mini'; financing = 80; stopLoss = 88; lev = 5 } }) @(@(99.5, 101, 99, 100.5), @(87, 87.5, 86, 87)) 1 {
   param($t) if ($t.reasonClosed -ne 'knockout') { 'ska avvecklas vid stop loss-nivån' } elseif (-not ([double]$t.exits[0].price -gt 80)) { "restvärdet $($t.exits[0].price) ska ligga över finansieringsnivån 80" } }
+# 11. YL 25 dec (r1trail): halva vid +1R, stoppet till break-even och sedan 1R bakom bästa kursen
+Run 'r1-delvinst-foljande-stopp' (Trade @{ mgmt = 'r1trail' }) @(@(99.5, 101, 99, 100.5), @(100.5, 106, 100, 105.5), @(105.5, 112, 105, 111), @(110, 110, 106, 106.5)) 1 {
+  param($t) if ($t.reasonClosed -ne 'följande stopp') { 'ska stängas på det följande stoppet' } elseif (@($t.exits).Count -ne 2 -or $t.exits[0].reason -notmatch '\+1R') { 'ska ha delvinst vid +1R och en utgång till' } elseif ([double]$t.exits[0].qty -ne 50) { "delvinsten ska vara halva (50 st), är $($t.exits[0].qty)" } else { Between $t.r 1.0 1.3 'R' } }
+# 12. r1trail: vänder efter +1R och stängs på break-even, aldrig förlust
+Run 'r1-delvinst-breakeven' (Trade @{ mgmt = 'r1trail' }) @(@(99.5, 101, 99, 100.5), @(100.5, 105.3, 100.2, 105), @(104, 104.2, 99, 99.5)) 1 {
+  param($t) if ($t.reasonClosed -ne 'break-even') { 'ska stängas på break-even' } else { Between $t.r 0.4 0.6 'R' } }
 
 # ---------- reglerna när en order läggs (-Open) ----------
 function OpenTest($name, $cand, $plan, $regime, $events, [scriptblock]$check, $trades = @()) {
@@ -104,6 +110,8 @@ $activeN = { param($n) @(1..$n | ForEach-Object { Trade @{ id = "pt-r$_"; symbol
 OpenTest 'open-larfas-risk-7' @{} @{} 'Neutral' @() { param($o, $L) if ($o -notmatch 'JA') { 'i lärfasen ska 7 % total risk gå (högst 10 %)' } } (& $activeN 6)
 OpenTest 'open-larfas-risk-over-10' @{} @{} 'Neutral' @() { param($o, $L) if ($o -notmatch 'NEJ.*total risk över 10 %') { 'i lärfasen ska över 10 % total risk nekas' } } (& $activeN 10)
 OpenTest 'open-efter-larfas-risk-5' @{} @{} 'Neutral' @() { param($o, $L) if ($o -notmatch 'NEJ.*total risk över 5 %') { 'efter 30 avslutade ska över 5 % total risk nekas' } } (@(& $wins 30) + @(& $activeN 6))
+OpenTest 'open-riskoff-blankning' @{ side = 'short'; entry = 50; stop = 52; t1 = 46; t2 = 43 } @{} 'Risk-off' @() { param($o, $L) if ($o -notmatch 'NEJ.*inga nya blankningar' -or @($L.trades).Count) { 'blankning ska nekas i risk-off (YL 25 dec)' } }
+OpenTest 'open-ny-trade-r1trail' @{} @{} 'Neutral' @() { param($o, $L) if ($L.trades[0].mgmt -ne 'r1trail') { 'nya trades ska få avslutsregeln r1trail' } }
 OpenTest 'open-blanka-oversalt' @{ side = 'short'; entry = 50; stop = 52; t1 = 46; t2 = 43; rsi = 25 } @{} 'Neutral' @() { param($o, $L) if ($o -notmatch 'NEJ.*översålt') { 'blankning i översålt ska nekas' } }
 OpenTest 'open-rr-for-lag' @{ t1 = 105 } @{} 'Neutral' @() { param($o, $L) if ($o -notmatch 'NEJ.*R/R') { 'R/R under 1:2 ska nekas' } }
 OpenTest 'open-rapport-nara' @{ earningsDays = 5 } @{} 'Neutral' @() { param($o, $L) if ($o -notmatch 'NEJ.*rapport') { 'rapport inom 14 dagar ska nekas' } }

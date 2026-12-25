@@ -69,7 +69,7 @@ Samma plan, grindar och risk som för köp, spegelvänt:
 - **Bara i nedtrend:** pris under 200-dagars och 50-dagars under 200-dagars (eller ett misslyckat utbrott). Sälj i premium, på en lägre topp eller en rekyl upp mot motstånd (bibeln: "leta sälj/blankning på LH").
 - **BOS nedåt:** blankningsordern ligger under senaste lägsta och löses ut först när kursen bryter dit. Stoppet ligger ovanför senaste toppen (minst 1 ATR). Mål vid stöd under (1-månaders, 3-månaders och 52-veckors lägsta).
 - **Aldrig in i översålt:** ingen blankning när RSI(14) är under 30. Rapport inom 14 dagar stoppar som för köp, och på goda nyheter finns risk för short squeeze.
-- **Marknadsläget:** risk-off stoppar nya köp men inte blankningar. I risk-on blankas med halv risk (förslag).
+- **Marknadsläget:** risk-off stoppar nya köp och, sedan YL 2026-12-25, även nya blankningar (okt–dec gav blankning i risk-off −7 941 kr på 20 trades: Jarvis blankade efter fallen och fick studsen). I risk-on blankas med halv risk (förslag).
 - **Högst 3 blankningar samtidigt** (förslag), inom samma tak på 5 aktiva och 5 % total risk (under lärfasen inget tak för antalet och 10 % total risk, se 3).
 - **Produkter:** underliggande (blankning), Mini S (finansieringsnivå ovanför kursen, stop loss-nivån mellan kursen och finansieringsnivån) eller Turbo S (knockout ovanför). Knockout ska ligga ovanför stoppet med minst halva stoppavståndet som marginal. Bear-certifikat används inte.
 - **Kostnader:** lånekostnad cirka 2 % per år för aktier och 10 % för krypto (finansiering på perps), plus vanliga courtage.
@@ -105,3 +105,8 @@ YL kopia av Jarvis sedan 2026-10-28: här ändras reglerna när YL säger till, 
 **YL 2026-10-29, kväll:** "2 % är målet men om du har en säker trade efter det så kan du köra igen samma dag. Kör bara säkra."
 
 - **Efter dagsmålet:** nya trades samma dag bara med betyg A och högst 1 % risk (paper.ps1 krymper insatsen). Har dagen nått +2 % och sedan fallit under igen läggs inga fler den dagen. Det ersätter "inga nya när målet är nått" från 28 okt.
+
+## YL:s beslut 2026-12-25: ändrade regler efter utvärderingen
+Utvärdering 29 okt–8 dec: 57 stängda trades, −11 575 kr (88 774 kr), 19 vinster och 38 förluster, ingen dag nådde +2 %. Bara 12 % av tradesen nådde +1R och 5 % nådde målet på 2R; vinnarna stängdes vid dagens slut nära noll medan förlusterna gick hela vägen till stoppet.
+- **Avslut (nya trades):** halva säljs vid +1R och stoppet flyttas till break-even. Därefter följer stoppet kursen 1R bakom den bästa kursen. Resten vid mål 2, det följande stoppet, tidsstoppet eller dagens slut. Trades lagda före 25 dec följer sin gamla plan (en tredjedel vid mål 1).
+- **Risk-off:** inga nya blankningar heller (−7 941 kr på 20 blankningar i risk-off).
