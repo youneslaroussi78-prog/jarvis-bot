@@ -22,10 +22,11 @@ Reglerna står i `references/handelsplan.md` (avsnitt 9 är YL:s egna), strategi
 
 ## Databasen bakom Jarvis-sidan
 
-Sidan är artifacten https://claude.ai/artifact/PVnPWS7n5PEnq4S8mExFHU. Läs och skriv dess databas med verktyget ArtifactData (url = länken; ladda det med ToolSearch om det är uppskjutet). Finns inte ArtifactData: använd verktygen från servern claude-artifacts (db_list, db_get, db_write, db_query) på samma artifact, laddade med ToolSearch.
+Sidan är artifacten https://claude.ai/artifact/PVnPWS7n5PEnq4S8mExFHU (slug `b62dd8f3-7e90-4f54-91ce-b6395b16ecdb`). Databasen läses och skrivs med verktygen från servern claude-artifacts (db_list, db_get, db_write, db_write_files, db_query; ladda dem med ToolSearch). Där det står ArtifactData nedan: använd dem.
 
-- **Exportera först:** ArtifactData action "list" på kollektionerna assets, meta, inbox och logs med out_dir `/home/user/jarvis-bot/data/db-export` (kontroll.ps1, update.ps1 och pine.ps1 läser filerna).
+- **Exportera först:** för varje kollektion assets, meta, paper, inbox och logs: `db_list` med `as_file: true`, och kör sedan `pwsh -NoProfile -File scripts/dbexport.ps1 -Collection <kollektion> -File <sökvägen till filen db_list gav>`. Det ger `data/db-export/<kollektion>/<id>.json` (kontroll.ps1, update.ps1 och pine.ps1 läser dem) och `_versions.json` med versionerna för ifVersion.
 - **Skriv skriptens filer till databasen efteråt** ("set" med file_path för hela dokument, "update" där det står update; pinna med if_version för dokument som redan finns, versionen står i exporten):
+  - Med `db_write_files` ska file_path vara den riktiga sökvägen `/home/user/jarvis-data/...` (inte `/home/user/jarvis-bot/data/...`, som är en länk dit och nekas). Använd `op: "set"` för hela dokument och `ifVersion` från `_versions.json` för dokument som redan finns.
   - `data/scan-latest.json` → scan/latest · `data/scan-stats.json` → scan/stats · `data/daytrade-latest.json` → scan/day · `data/daytrade-stats.json` → scan/daystats
   - `data/market-us.json` → market/us · market-se → market/se · market-eu → market/eu · market-crypto → market/crypto · market-sectors → market/sectors · market-earnings → market/earnings
   - `data/hist-<id>.json` och `data/watch/hist-<id>.json` → history/<id> · `data/watch/upd-<id>.json` → assets/<id> (update) · `data/watch/prices.json` → meta/prices

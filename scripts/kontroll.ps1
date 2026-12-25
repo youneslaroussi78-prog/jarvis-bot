@@ -13,7 +13,7 @@ $now = Get-Date; $nowU = $now.ToUniversalTime()
 $sv = [Globalization.CultureInfo]::GetCultureInfo('sv-SE')
 function J($f) { if (-not (Test-Path $f)) { return $null }; try { $o = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json; if ($o.PSObject.Properties.Name -contains 'data' -and $o.PSObject.Properties.Name -contains 'version') { $o.data } else { $o } } catch { $null } }
 function Db($col, $id) { J (Join-Path $DbDir "$col/$id.json") }
-function DbAll($col) { $d = Join-Path $DbDir $col; if (-not (Test-Path $d)) { return @() }; @(Get-ChildItem $d -Filter *.json | ForEach-Object { $o = J $_.FullName; if ($o) { $o | Add-Member -NotePropertyName _id -NotePropertyValue $_.BaseName -Force; $o } }) }
+function DbAll($col) { $d = Join-Path $DbDir $col; if (-not (Test-Path $d)) { return @() }; @(Get-ChildItem $d -Filter *.json | Where-Object { $_.Name -notlike "_*" } | ForEach-Object { $o = J $_.FullName; if ($o) { $o | Add-Member -NotePropertyName _id -NotePropertyValue $_.BaseName -Force; $o } }) }
 function T($s) { if (-not $s) { return $null }; if ($s -is [datetime]) { return $s.ToLocalTime() }; try { [DateTimeOffset]::Parse([string]$s, [Globalization.CultureInfo]::InvariantCulture).LocalDateTime } catch { $null } }
 function Age($dt) { if (-not $dt) { return [double]::PositiveInfinity }; ($now - $dt).TotalHours }
 function Hm($h) { if ([double]::IsInfinity($h)) { 'aldrig' } elseif ($h -lt 1) { "$([math]::Round($h * 60)) min" } elseif ($h -lt 48) { "$([math]::Round($h, 1).ToString($sv)) h" } else { "$([math]::Round($h / 24)) dagar" } }
