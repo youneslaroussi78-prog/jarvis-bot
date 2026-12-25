@@ -5,6 +5,7 @@ Följ `moln/rutiner/gemensamt.md` (start, databasen, testportföljen, avslut). S
 1. Start och export av databasen. Läs meta/brief, paper/state, paper/trades och inkorgen.
 2. Kör i ordning: `scripts/scan.ps1` (kör i bakgrunden och vänta), `scripts/update.ps1`, `scripts/nivaer.ps1`, `scripts/paper.ps1 -Update`, `scripts/paper.ps1 -Notis`, `scripts/daytrade-facit.ps1 -Check` (skriver `data/daytrade-stats.json`), `scripts/facit.ps1 -Check`. Analyser som väntar på omdöme bedömer du med `facit.ps1 -Judge <id> -Verdict Rätt|Fel|Delvis -Lesson "..."`.
 3. Lärdomar: `paper.ps1 -Lesson` för varje testtrade som stängts i dag.
+3b. Teman: kör `scripts/teman.ps1 -Check -Plans`. Uppdatera temana i `data/teman/teman.json` efter dagens nyheter (USA, Asien, råvaror, geopolitik), stäng teman där kedjan inte håller eller som är gamla (status stängd, review: vad som stämde) och skriv en kort lärdom per stängt tema i `data/teman/lardomar.md` (datum, tema, vad kedjan missade). Läs facit (meta/teman stats) och nämn i beskedet om någon ordning går dåligt.
 4. Nyheter med WebSearch: dagens stängning i USA, rapporter i kväll och i morgon, Asien, de tio bevakningstillgångarna och A-lägen nära entry (long och short). Uppdatera meta/calendar, makrokalendern och meta/macro.
 5. Nivåer och besked för de tio tillgångarna (assets/<id> update).
 6. Morgondagens besked: meta/brief med MORGONDAGENS datum (date) och nuvarande klockslag (time); sidan vet att kvällens besked har morgondagens datum. Ta med hur dagen gick mot dagsmålet.

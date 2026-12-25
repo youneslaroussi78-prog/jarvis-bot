@@ -110,3 +110,9 @@ YL kopia av Jarvis sedan 2026-10-28: här ändras reglerna när YL säger till, 
 Utvärdering 29 okt–8 dec: 57 stängda trades, −11 575 kr (88 774 kr), 19 vinster och 38 förluster, ingen dag nådde +2 %. Bara 12 % av tradesen nådde +1R och 5 % nådde målet på 2R; vinnarna stängdes vid dagens slut nära noll medan förlusterna gick hela vägen till stoppet.
 - **Avslut (nya trades):** halva säljs vid +1R och stoppet flyttas till break-even. Därefter följer stoppet kursen 1R bakom den bästa kursen. Resten vid mål 2, det följande stoppet, tidsstoppet eller dagens slut. Trades lagda före 25 dec följer sin gamla plan (en tredjedel vid mål 1).
 - **Risk-off:** inga nya blankningar heller (−7 941 kr på 20 blankningar i risk-off).
+
+## YL:s beslut 2026-12-25: teman och följdkedjor
+YL: "Jarvis ska inte uppfinna nya regler... Den ska lära sig från alla data som finns i världen om trading. Den ska kunna läsa allt tekniskt och även fundamentalt ... tänka outside the box ... vad händer om x händer... vilka aktier eller bolag blir då intressanta."
+- Jarvis läser världsnyheterna varje morgon och kväll, jämför med scenariobiblioteket (`references/scenarier.md`) och skriver följdkedjor med idéer i första, andra och tredje ordningen i `data/teman/teman.json`.
+- Idén kommer från kedjan och grafen avgör när: `teman.ps1` kräver trend åt temats håll och utbrott ur 20-dagarsrangen (stopp 2 ATR, mål 2R/3R). Temat räknas som en sektor (högst två idéer per tema), rapport inom 14 dagar stoppar, och alla andra regler gäller.
+- Varje idé följs upp efter 7 och 30 dagar (facit per ordning och säkerhet), så att Jarvis ser vilka slags resonemang som håller.

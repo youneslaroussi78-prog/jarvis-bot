@@ -284,7 +284,12 @@ if ($Open) {
     if (-not $c -and $hz -eq 'day' -and $pl.ysym) {
       $c = [pscustomobject]@{ id = $id; side = $(if ($pl.side -eq 'short') { 'short' } else { 'long' }); symbol = $pl.symbol; name = $pl.name; tv = $pl.tv; ysym = $pl.ysym; market = $pl.market; currency = $pl.currency; sector = $pl.sector; sectorSv = $pl.sectorSv; strategy = 'daytrade'; strategyName = 'Daytrade (egen setup)'; grade = $(if ($pl.grade) { [string]$pl.grade } else { 'egen' }); score = $null; why = $pl.thesis; dec = $pl.dec; price = $pl.entry; earningsDays = $pl.earningsDays; entry = $null; stop = $null; t1 = $null; t2 = $null; t1Kind = 'nivå' }
     }
-    if (-not $c) { "NEJ $($id): finns inte i senaste scanningen (en egen setup måste vara daytrade med ysym, market, entry, stop, t1 och t2 i planen)"; continue }
+    # Temaidéer (YL 25 dec): följdkedjor från nyheterna i data/teman/teman.json; teman.ps1 -Check ger nivåerna när grafen bekräftar (utbrott ur 20-dagarsrangen i temats riktning)
+    if (-not $c -and $pl.ysym -and (Txt $pl.theme)) {
+      if ($null -eq $pl.earningsDays -and [string]$pl.market -notin 'Krypto', 'Råvaror') { $why += 'temaplanen saknar earningsDays (dagar till nästa rapport, kolla med Twelve Data get_earnings)' }
+      $c = [pscustomobject]@{ id = $id; side = $(if ($pl.side -eq 'short') { 'short' } else { 'long' }); symbol = $pl.symbol; name = $pl.name; tv = $pl.tv; ysym = $pl.ysym; market = $pl.market; currency = $pl.currency; sector = "Tema: $($pl.theme)"; sectorSv = "Tema: $($pl.theme)"; strategy = 'tema'; strategyName = "Tema: $($pl.theme)"; grade = $(if ($pl.grade) { [string]$pl.grade } else { 'B' }); score = $null; why = $pl.thesis; dec = $pl.dec; price = $pl.entry; earningsDays = $pl.earningsDays; rsi = $pl.rsi; entry = $null; stop = $null; t1 = $null; t2 = $null; t1Kind = 'nivå' }
+    }
+    if (-not $c) { "NEJ $($id): finns inte i senaste scanningen (en egen setup måste vara daytrade, eller ha theme, med ysym, market, entry, stop, t1 och t2 i planen)"; continue }
     if ($hz -eq 'day' -and $c.strategy -ne 'daytrade') { $c = $c.PSObject.Copy(); $c.strategy = 'daytrade'; $c.strategyName = "Daytrade ($($c.strategyName))" }
     $entry = if (Ok (N $pl.entry)) { [double]$pl.entry } else { N $c.entry }
     $stop = if (Ok (N $pl.stop)) { [double]$pl.stop } else { N $c.stop }
